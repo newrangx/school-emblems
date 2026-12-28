@@ -1,5 +1,5 @@
 /* ============================================================================
-   초등 교표 복원 갤러리 — app.js
+   초등학교 교표 리디자인 — app.js
    · 데이터: data.js (window.SCHOOL_DATA) — 공식 홈페이지 교표 원본 실측
    · 저장: localStorage(schoolEmblems.v1) + DSync(app 'school_emblems', key 'queue_v1')
    · 기능: 핀터레스트 그리드 / 필터·검색·정렬 / 복원 진행 큐 / 상세 모달 /
@@ -76,6 +76,9 @@
   function statusOf(id) { var e = store.status[id]; return (e && STATUS_LABEL[e.v]) ? e.v : 'planned'; }
   function memoOf(id) { var e = store.memo[id]; return e && typeof e.v === 'string' ? e.v : ''; }
   function isCmp(id) { return state.compare.indexOf(id) >= 0; }
+  function stuN(s) { return (s && s.student != null) ? s.student : null; }
+  function stuFmt(s) { var n = stuN(s); return n == null ? '미확인' : n.toLocaleString('ko-KR') + '명'; }
+  function isStable(s) { return (stuN(s) || 0) >= 100; }
 
   function setSelected(id, on) {
     store.selected[id] = { v: on ? 1 : 0, t: Date.now() };
@@ -186,14 +189,17 @@
 
   /* ── 렌더: 상단 통계 ──────────────────────────────────── */
   function renderStats() {
-    var low = 0, ok = 0, none = 0, sel = 0, st = { planned: 0, vector: 0, blog: 0 };
+    var low = 0, ok = 0, none = 0, sel = 0, stable = 0, st = { planned: 0, vector: 0, blog: 0 };
     SCHOOLS.forEach(function (s) {
       if (s.quality === 'low') low++; else if (s.quality === 'ok') ok++; else none++;
+      if (isStable(s)) stable++;
       if (isSel(s.id)) { sel++; st[statusOf(s.id)]++; }
     });
     var el = $('#stats');
     var html = ''
       + '<span class="stat"><span class="dot"></span>전체 <b>' + SCHOOLS.length + '</b>곳</span>'
+      + '<span class="stat s-stu"><span class="dot"></span>전교생 100명+ 안정 <b>' + stable + '</b>곳</span>'
+      + '<span class="stat s-ex"><span class="dot"></span>폐교 위험 제외 <b>' + ((DATA.excluded || []).length) + '</b>곳</span>'
       + '<span class="stat s-low"><span class="dot"></span>실측 저화질 <b>' + low + '</b></span>'
       + '<span class="stat s-ok"><span class="dot"></span>확보 완료 <b>' + ok + '</b></span>'
       + '<span class="stat"><span class="dot"></span>미확보 <b>' + none + '</b></span>'
@@ -263,6 +269,8 @@
     html += '<div class="card-body">';
     html += '<div class="c-head"><h3 class="c-name">' + esc(s.short) + '</h3><span class="sim sim-' + s.sim + '" title="형태 단순도">단순 ' + s.sim + '</span></div>';
     html += '<p class="c-meta">' + esc(s.region) + ' ' + esc(s.district) + ' · ' + s.founded + ' 개교</p>';
+    html += '<p class="c-stud"><span class="stu-b' + (isStable(s) ? ' stable' : (stuN(s) == null ? '' : ' small')) + '" title="전교생 수 (학교알리미 2026 공시)">전교생 ' + esc(stuFmt(s)) + '</span>'
+      + (isStable(s) ? '<span class="stu-tag" title="전교생 100명 이상 안정권">안정</span>' : (stuN(s) == null ? '' : '<span class="stu-tag warn">소규모</span>')) + '</p>';
     html += '<div class="c-actions">';
     html += '<button type="button" class="act-btn sel' + (sel ? ' on' : '') + '" data-act="select" data-id="' + s.id + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + (sel ? '✓ 복원 선택됨' : '복원 선택') + '</button>';
     html += '<button type="button" class="act-btn cmp' + (cmpd ? ' on' : '') + '" data-act="compare" data-id="' + s.id + '" aria-pressed="' + (cmpd ? 'true' : 'false') + '">' + (cmpd ? '✓ 비교 담김' : '비교 담기') + '</button>';
@@ -411,11 +419,13 @@
     badges += '<span class="badge">' + kb(s.bytes) + '</span>';
     badges += '<span class="badge ' + (s.quality === 'ok' ? 'b-ok' : s.quality === 'low' ? 'b-low' : 'b-none') + '">' + QUAL_LABEL[s.quality] + '</span>';
     badges += '<span class="badge">' + esc(SRC_LABEL[s.srcType] || '원본') + '</span>';
+    badges += '<span class="badge ' + (isStable(s) ? 'b-ok' : 'b-low') + '">전교생 ' + esc(stuFmt(s)) + (s.studentYear ? ' · ' + s.studentYear : '') + (isStable(s) ? ' 안정' : '') + '</span>';
     if (alt) badges += '<span class="badge">보조 이미지</span>';
     $('#dBadges').innerHTML = badges;
 
     var rows = '';
     rows += '<dt>단순도</dt><dd><span class="sim sim-' + s.sim + '">단순 ' + s.sim + '</span></dd>';
+    rows += '<dt>전교생 수</dt><dd>' + esc(stuFmt(s)) + (s.studentYear ? ' <span class="muted">(' + s.studentYear + '학년도 학교알리미 공시' + (isStable(s) ? ' · 안정' : '') + ')</span>' : ' <span class="muted">(미확인)</span>') + (s.teachers != null ? ' · 교원 ' + s.teachers + '명' : '') + '</dd>';
     rows += '<dt>모티프</dt><dd>' + esc(s.motif) + '</dd>';
     if (s.flower || s.tree) {
       rows += '<dt>교화·교목</dt><dd>' + esc([s.flower, s.tree].filter(Boolean).join(' · ')) + '</dd>';
@@ -493,6 +503,7 @@
       html += '<dl class="cmp-rows">';
       html += '<dt>원본 실측</dt><dd>' + s.w + '×' + s.h + ' px · ' + String(s.ext).toUpperCase() + ' · ' + kb(s.bytes) + ' <span class="badge ' + (s.quality === 'ok' ? 'b-ok' : 'b-low') + '" style="margin-left:4px;padding:1px 7px;font-size:11.5px">' + QUAL_LABEL[s.quality] + '</span></dd>';
       html += '<dt>개교</dt><dd>' + s.founded + '년 (' + ERA_LABEL[s.era] + ')</dd>';
+      html += '<dt>전교생</dt><dd>' + esc(stuFmt(s)) + (s.studentYear ? ' <span class="muted">(' + s.studentYear + ' 공시' + (isStable(s) ? ' · 안정' : '') + ')</span>' : '') + '</dd>';
       html += '<dt>단순도</dt><dd>' + s.sim + '</dd>';
       html += '<dt>모티프</dt><dd>' + esc(s.motif) + '</dd>';
       html += '<dt>복원 포인트</dt><dd class="small">' + esc(s.points) + '</dd>';
@@ -521,7 +532,28 @@
         + '<div><b>' + esc(d.name) + '</b><span>' + esc(d.district) + ' · ' + d.founded + '년 · ' + esc(d.label) + '</span></div>'
         + '<span class="go">블로그 글 보기 ↗</span></a>';
     }).join('');
-    $('#footMeta').textContent = '데이터 기준 ' + (DATA.generatedAt || '') + ' · 교표 ' + SCHOOLS.length + '곳 px 실측(PIL) · 진행 상태 저장: 이 브라우저 localStorage + DSync(폰·PC)';
+    var v = DATA.verify || {};
+    $('#footMeta').textContent = '데이터 기준 ' + (DATA.generatedAt || '') + ' · 교표 ' + SCHOOLS.length + '곳 px 실측(PIL) · 전교생 수: ' + (v.student || '학교알리미 공시') + ' · 제외 ' + ((DATA.excluded || []).length) + '곳 · 진행 상태 저장: 이 브라우저 localStorage + DSync(폰·PC)';
+  }
+
+  /* ── 제외 학교 (폐교·통폐합 위험) ─────────────────────── */
+  function renderExcluded() {
+    var list = DATA.excluded || [];
+    var nEl = $('#excludedN'); if (nEl) nEl.textContent = list.length + '곳';
+    var note = $('#excludedNote');
+    if (note) {
+      var v = DATA.verify || {};
+      note.innerHTML = '<b>제외 기준</b> — ① 폐교·휴교·통폐합 확정·진행 중 ② 전교생 60명 이하(또는 신입생 0~5명) ③ 최근 3년 통폐합·이전·폐교 검토 보도. '
+        + '검증 출처: ' + esc(v.student || '학교알리미 2026 공시') + ' · ' + esc(v.closure || '교육청 통폐합 공고·뉴스 검색') + '. '
+        + '기존 34곳·신규 41곳은 전교생 82~1,293명으로 모두 기준 통과(제외 0곳), 아래는 추가 발굴 후보 중 걸러낸 학교입니다.';
+    }
+    var tb = $('#excludedBody');
+    if (!tb) return;
+    tb.innerHTML = list.map(function (x) {
+      var st = (x.student == null) ? '미확인' : x.student.toLocaleString('ko-KR') + '명';
+      var src = x.source ? '<a class="link-btn" href="' + esc(x.source) + '" target="_blank" rel="noopener">학교알리미 ↗</a>' : '';
+      return '<tr><td class="ex-name">' + esc(x.name) + '</td><td>' + esc(x.region) + ' ' + esc(x.district) + '</td><td>' + esc((x.founded || '').replace(/(\d{4})년.*/, '$1')) + '</td><td class="ex-stu">' + esc(st) + '</td><td class="ex-reason">' + esc(x.reason) + '</td><td>' + src + '</td></tr>';
+    }).join('');
   }
 
   /* ── 이벤트 연결 ──────────────────────────────────────── */
@@ -717,6 +749,7 @@
     renderGrid();
     renderCompareBar();
     renderDone();
+    renderExcluded();
     initSync();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

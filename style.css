@@ -374,3 +374,35 @@ img{display:block}
 .cmp-rows dt{color:var(--ink-3);font-weight:600}
 .cmp-rows dd{margin:0;font-weight:600;word-break:keep-all}
 .cmp-rows dd.small{font-weight:500;font-size:12.7px;color:var(--ink-2);line-height:1.55}
+
+/* ── 전교생 수 배지 (2026-12-29) ───────────────────────── */
+.c-stud{margin:4px 0 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11.5px;line-height:1.4}
+.stu-b{display:inline-flex;align-items:center;border-radius:6px;padding:1px 6px;font-weight:700;background:var(--surface-3);color:var(--ink-2);white-space:nowrap}
+.stu-b.stable{background:var(--ok-soft);color:var(--ok)}
+.stu-b.small{background:var(--low-soft);color:var(--low)}
+.stu-tag{display:inline-flex;align-items:center;border-radius:6px;padding:1px 5px;font-size:10.5px;font-weight:800;background:var(--ok-soft);color:var(--ok)}
+.stu-tag.warn{background:var(--low-soft);color:var(--low)}
+@media (max-width:420px){ .c-stud{font-size:10.8px} .stu-b{padding:1px 4px} }
+.stat.s-stu .dot{background:var(--ok)}
+.stat.s-ex .dot{background:var(--low)}
+.muted{color:var(--ink-3);font-weight:500}
+
+/* ── 폐교·통폐합 위험 제외 학교 (접이식) ─────────────────── */
+.ex-section{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.ex-details{background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow-card)}
+.ex-details summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px}
+.ex-details summary::-webkit-details-marker{display:none}
+.ex-details summary h2{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.02em}
+.ex-n{font-size:12px;font-weight:800;color:var(--low);background:var(--low-soft);border-radius:999px;padding:1px 8px;margin-left:4px}
+.ex-hint{font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap}
+.ex-details[open] .ex-hint{color:var(--ink-3)}
+.ex-note{margin:0;padding:0 16px 10px;font-size:12.4px;color:var(--ink-3);line-height:1.65}
+.ex-table-wrap{overflow-x:auto;border-top:1px solid var(--line)}
+.ex-table{width:100%;border-collapse:collapse;font-size:12.4px;min-width:640px}
+.ex-table th{position:sticky;top:0;background:var(--surface-2);color:var(--ink-3);font-size:11.5px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ex-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+.ex-table tr:last-child td{border-bottom:0}
+.ex-table .ex-name{font-weight:800;color:var(--ink);white-space:nowrap}
+.ex-table .ex-stu{white-space:nowrap;font-weight:700;color:var(--low)}
+.ex-table .ex-reason{min-width:260px}
+@media (max-width:699px){ .ex-details summary{padding:11px 13px} .ex-details summary h2{font-size:14px} }
