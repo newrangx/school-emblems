@@ -432,6 +432,13 @@
     if (s.page) { page.hidden = false; page.href = s.page; } else { page.hidden = true; }
     var home = $('#dHome'); home.href = s.home;
     $('#dOrigImg').href = s.sourceUrl;
+    var dl = $('#dDownload');
+    if (dl) {
+      dl.href = src;
+      var parts = String(src).split('.');
+      var extn = parts.length > 1 ? parts.pop() : 'png';
+      dl.setAttribute('download', (alt ? s.id + '_alt' : s.id) + '_emblem.' + extn);
+    }
 
     var altBtn = $('#dAltBtn');
     if (s.alt) {
