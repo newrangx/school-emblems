@@ -1,9 +1,9 @@
 /* ============================================================================
    초등학교 교표 리디자인 — app.js
-   · 데이터: data.js (window.SCHOOL_DATA) — 공식 홈페이지 교표 원본 실측
+   · 데이터: data.js (window.SCHOOL_DATA) — 공식 홈페이지 교표 원본
    · 저장: localStorage(schoolEmblems.v1) + DSync(app 'school_emblems', key 'queue_v1')
    · 기능: 핀터레스트 그리드 / 필터·검색·정렬 / 복원 진행 큐 / 상세 모달 /
-           2곳 나란히 비교 모달 / ESC·백드롭 닫기 / 라이트·다크
+           학교 바로가기 / ESC·백드롭 닫기 / 라이트·다크
    ========================================================================== */
 (function () {
   'use strict';
@@ -29,14 +29,8 @@
     b: '1940~50년대',
     c: '1960~80년대'
   };
-  var SRC_LABEL = {
-    symbol: '학교상징 페이지 원본',
-    poster: '포스터에서 교표 크롭',
-    logo: '헤더 로고에서 교표 크롭',
-    archive: '교육청 아카이브 원본'
-  };
-  var QUAL_LABEL = { low: '실측 저화질', ok: '확보 완료', none: '미확보' };
   var SIM_ORDER = { '상': 0, '중': 1, '하': 2 };
+  var THIS_YEAR = 2026;
 
   /* ── 상태 ─────────────────────────────────────────────── */
   var store = { selected: {}, status: {}, memo: {} };
@@ -57,9 +51,7 @@
   var state = {
     q: '', region: 'all', era: 'all', sim: 'all', quality: 'all',
     onlySelected: false, sort: 'year',
-    compare: [],            // 비교 담기 (최대 2, 이 브라우저만)
-    detailId: null, detailBg: 'light', detailAlt: false,
-    cmpBg: 'light'
+    detailId: null, detailBg: 'light', detailAlt: false
   };
 
   /* ── 도우미 ───────────────────────────────────────────── */
@@ -70,15 +62,61 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function kb(bytes) { return (bytes >= 1024 ? (bytes / 1024).toFixed(bytes >= 10240 ? 0 : 1) + ' KB' : bytes + ' B'); }
   function longSide(s) { return Math.max(s.w, s.h); }
   function isSel(id) { var e = store.selected[id]; return !!(e && e.v); }
   function statusOf(id) { var e = store.status[id]; return (e && STATUS_LABEL[e.v]) ? e.v : 'planned'; }
   function memoOf(id) { var e = store.memo[id]; return e && typeof e.v === 'string' ? e.v : ''; }
-  function isCmp(id) { return state.compare.indexOf(id) >= 0; }
   function stuN(s) { return (s && s.student != null) ? s.student : null; }
   function stuFmt(s) { var n = stuN(s); return n == null ? '미확인' : n.toLocaleString('ko-KR') + '명'; }
   function isStable(s) { return (stuN(s) || 0) >= 100; }
+  function annivOf(s) { return THIS_YEAR - Number(s.founded); }
+
+  /* 핵심 정보 3요소 — 지역·위치 / 전교생 수 / 개교 연도(주년) */
+  /* 자유 메모(출처·복원 포인트)에 섞인 px 크기·파일 형식·크롭 표현은 UI에서 정리 */
+  function cleanText(s) {
+    return String(s == null ? '' : s)
+      .replace(/\([^)]*\d+\s*×\s*\d+[^)]*\)/g, '')
+      .replace(/\d+(?:,\d+)*\s*×\s*\d+\s*(?:로|으로)?\s*/g, '')
+      .replace(/\b(?:PNG|JPG|JPEG|GIF|BMP|SVG)\b\s*/gi, '')
+      .replace(/크롭으로/g, '추출본으로')
+      .replace(/크롭된/g, '추출된')
+      .replace(/크롭/g, '추출')
+      .replace(/포스터/g, '도판')
+      .replace(/추출한 가장 작음/g, '추출한 것 중 가장 작음')
+      .replace(/원본 작음/g, '원본 크기가 작음')
+      .replace(/원본으로 작아/g, '원본이 작아')
+      .replace(/원본으로 품질/g, '원본 품질')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([.,])/g, '$1')
+      .trim();
+  }
+
+  function specHTML(s, mode) {
+    var stuCls = isStable(s) ? ' ok' : (stuN(s) == null ? '' : ' low');
+    var stuTag = isStable(s) ? '<em class="spec-tag ok">안정</em>' : (stuN(s) == null ? '' : '<em class="spec-tag low">소규모</em>');
+    var ann = annivOf(s);
+    var locV = esc(s.region) + ' ' + esc(s.district);
+    var html = '';
+    html += '<div class="spec spec-loc"><span class="spec-k">지역·위치</span><span class="spec-v">' + locV + '</span></div>';
+    html += '<div class="spec"><span class="spec-k">' + (mode === 'card' ? '전교생' : '전교생 수') + '</span><span class="spec-v' + stuCls + '">' + esc(stuFmt(s)) + '</span>' + stuTag + '</div>';
+    html += '<div class="spec"><span class="spec-k">' + (mode === 'card' ? '개교' : '개교 연도') + '</span><span class="spec-v">' + s.founded + '년</span><em class="spec-tag">' + ann + '주년</em></div>';
+    return html;
+  }
+
+  /* 홍보 포인트 배지 — 100주년·지역 최고령·교표 복원 명분 */
+  function promoTags(s) {
+    var out = [];
+    var note = String(s.note || '');
+    var ann = annivOf(s);
+    if (note.indexOf('100주년') >= 0 || ann === 100) out.push('개교 100주년');
+    if (/최고령|최고|유일|최상위/.test(note)) out.push('지역 대표');
+    if (s.quality === 'low') out.push('교표 복원 제안');
+    return out.slice(0, 2);
+  }
+  function promoHTML(s) {
+    var tags = promoTags(s).map(function (t) { return '<em class="promo-flag">' + esc(t) + '</em>'; }).join('');
+    return '<div class="promo-callout"><div class="promo-head"><span class="promo-tag">홍보 포인트</span>' + tags + '</div><p class="promo-txt">' + esc(s.note) + '</p></div>';
+  }
 
   function setSelected(id, on) {
     store.selected[id] = { v: on ? 1 : 0, t: Date.now() };
@@ -189,9 +227,9 @@
 
   /* ── 렌더: 상단 통계 ──────────────────────────────────── */
   function renderStats() {
-    var low = 0, ok = 0, none = 0, sel = 0, stable = 0, st = { planned: 0, vector: 0, blog: 0 };
+    var low = 0, ok = 0, sel = 0, stable = 0, st = { planned: 0, vector: 0, blog: 0 };
     SCHOOLS.forEach(function (s) {
-      if (s.quality === 'low') low++; else if (s.quality === 'ok') ok++; else none++;
+      if (s.quality === 'low') low++; else if (s.quality === 'ok') ok++;
       if (isStable(s)) stable++;
       if (isSel(s.id)) { sel++; st[statusOf(s.id)]++; }
     });
@@ -200,9 +238,8 @@
       + '<span class="stat"><span class="dot"></span>전체 <b>' + SCHOOLS.length + '</b>곳</span>'
       + '<span class="stat s-stu"><span class="dot"></span>전교생 100명+ 안정 <b>' + stable + '</b>곳</span>'
       + '<span class="stat s-ex"><span class="dot"></span>폐교 위험 제외 <b>' + ((DATA.excluded || []).length) + '</b>곳</span>'
-      + '<span class="stat s-low"><span class="dot"></span>실측 저화질 <b>' + low + '</b></span>'
-      + '<span class="stat s-ok"><span class="dot"></span>확보 완료 <b>' + ok + '</b></span>'
-      + '<span class="stat"><span class="dot"></span>미확보 <b>' + none + '</b></span>'
+      + '<span class="stat s-low"><span class="dot"></span>교표 복원 제안 <b>' + low + '</b>곳</span>'
+      + '<span class="stat s-ok"><span class="dot"></span>원본 양호 <b>' + ok + '</b>곳</span>'
       + '<span class="stat s-sel"><span class="dot"></span>복원 선택 <b>' + sel + '</b></span>';
     if (sel) {
       html += '<span class="stat"><span class="dot"></span>작업 예정 <b>' + st.planned + '</b> · 벡터 완료 <b>' + st.vector + '</b> · 블로그 발행 <b>' + st.blog + '</b></span>';
@@ -215,7 +252,7 @@
     { key: 'region', label: '지역', opts: [{ v: 'all', l: '전체' }, { v: '서울', l: '서울' }, { v: '경기', l: '경기' }] },
     { key: 'era', label: '개교연도', opts: [{ v: 'all', l: '전체' }, { v: 'a', l: '1900~1930년대' }, { v: 'b', l: '1940~50년대' }, { v: 'c', l: '1960~80년대' }] },
     { key: 'sim', label: '형태 단순도', opts: [{ v: 'all', l: '전체' }, { v: '상', l: '상' }, { v: '중', l: '중' }, { v: '하', l: '하' }] },
-    { key: 'quality', label: '이미지 상태', opts: [{ v: 'all', l: '전체' }, { v: 'low', l: '실측 저화질' }, { v: 'ok', l: '확보 완료' }, { v: 'none', l: '미확보' }] }
+    { key: 'quality', label: '이미지 상태', opts: [{ v: 'all', l: '전체' }, { v: 'low', l: '교표 복원 제안' }, { v: 'ok', l: '원본 양호' }] }
   ];
   function facetCount(groupKey, optVal) {
     var n = 0;
@@ -251,29 +288,22 @@
   }
 
   /* ── 렌더: 그리드 ─────────────────────────────────────── */
-  function qpill(s) {
-    var ql = s.quality === 'ok' ? '확보' : (s.quality === 'low' ? '저화질' : '미확보');
-    return s.w + '×' + s.h + ' ' + String(s.ext).toUpperCase() + ' <span class="sep">·</span> <span class="ql">' + ql + '</span>';
-  }
   function cardHTML(s) {
-    var sel = isSel(s.id), cmpd = isCmp(s.id);
+    var sel = isSel(s.id);
     var st = statusOf(s.id), memo = memoOf(s.id);
     var html = '';
-    html += '<article class="card' + (sel ? ' is-selected' : '') + (cmpd ? ' is-compared' : '') + '" data-card="' + s.id + '">';
+    html += '<article class="card' + (sel ? ' is-selected' : '') + '" data-card="' + s.id + '">';
     html += '<div class="card-mat" data-act="open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.short) + ' 교표 크게 보기">';
-    html += '<img src="' + esc(s.img) + '" alt="' + esc(s.name) + ' 교표 (' + s.w + '×' + s.h + ' ' + String(s.ext).toUpperCase() + ')" decoding="async">';
-    html += '<span class="mat-pill q-' + s.quality + '">' + qpill(s) + '</span>';
+    html += '<img src="' + esc(s.img) + '" alt="' + esc(s.name) + ' 교표" decoding="async">';
     html += '<span class="mat-check" aria-hidden="true">✓</span>';
-    html += '<span class="mat-cmp">비교</span>';
     html += '</div>';
     html += '<div class="card-body">';
     html += '<div class="c-head"><h3 class="c-name">' + esc(s.short) + '</h3><span class="sim sim-' + s.sim + '" title="형태 단순도">단순 ' + s.sim + '</span></div>';
-    html += '<p class="c-meta">' + esc(s.region) + ' ' + esc(s.district) + ' · ' + s.founded + ' 개교</p>';
-    html += '<p class="c-stud"><span class="stu-b' + (isStable(s) ? ' stable' : (stuN(s) == null ? '' : ' small')) + '" title="전교생 수 (학교알리미 2026 공시)">전교생 ' + esc(stuFmt(s)) + '</span>'
-      + (isStable(s) ? '<span class="stu-tag" title="전교생 100명 이상 안정권">안정</span>' : (stuN(s) == null ? '' : '<span class="stu-tag warn">소규모</span>')) + '</p>';
+    html += '<div class="c-specs">' + specHTML(s, 'card') + '</div>';
+    html += promoHTML(s);
     html += '<div class="c-actions">';
     html += '<button type="button" class="act-btn sel' + (sel ? ' on' : '') + '" data-act="select" data-id="' + s.id + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + (sel ? '✓ 복원 선택됨' : '복원 선택') + '</button>';
-    html += '<button type="button" class="act-btn cmp' + (cmpd ? ' on' : '') + '" data-act="compare" data-id="' + s.id + '" aria-pressed="' + (cmpd ? 'true' : 'false') + '">' + (cmpd ? '✓ 비교 담김' : '비교 담기') + '</button>';
+    html += '<a class="act-btn home" href="' + esc(s.home) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(s.short) + ' 공식 홈페이지 새 창으로 열기">학교 바로가기 ↗</a>';
     html += '</div>';
     if (sel) {
       html += '<div class="qpanel">';
@@ -302,92 +332,32 @@
     renderStats();
   }
 
-  /* ── 렌더: 비교 바 ────────────────────────────────────── */
-  function renderCompareBar() {
-    var bar = $('#compareBar');
-    if (!state.compare.length) { bar.hidden = true; return; }
-    bar.hidden = false;
-    var slots = '';
-    for (var i = 0; i < 2; i++) {
-      var id = state.compare[i];
-      if (id && BY_ID[id]) {
-        var s = BY_ID[id];
-        slots += '<div class="cb-slot filled"><img src="' + esc(s.img) + '" alt=""><span class="nm">' + esc(s.short) + ' · ' + s.w + '×' + s.h + '</span>'
-          + '<button type="button" class="rm" data-act="uncompare" data-id="' + id + '" aria-label="' + esc(s.short) + ' 비교에서 빼기">✕</button></div>';
-      } else {
-        slots += '<div class="cb-slot"><span class="ph">' + (i === 0 ? '비교할 학교를 담아 주세요' : '1곳 더 담아 주세요') + '</span></div>';
-      }
-    }
-    $('#cbSlots').innerHTML = slots;
-    var open = $('#cbOpen');
-    open.disabled = state.compare.length < 2;
-    open.textContent = state.compare.length < 2 ? '나란히 비교 (1곳 더)' : '나란히 비교';
-  }
-
-  /* ── 비교 담기 ────────────────────────────────────────── */
-  var toastTimer = 0;
-  function toast(msg) {
-    var el = $('#toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'toast';
-      el.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:70;background:rgba(17,24,39,.92);color:#fff;font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 32px);text-align:center;transition:opacity .2s;pointer-events:none';
-      document.body.appendChild(el);
-    }
-    el.textContent = msg;
-    el.style.opacity = '1';
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.style.opacity = '0'; }, 2200);
-  }
-  function toggleCompare(id) {
-    var i = state.compare.indexOf(id);
-    if (i >= 0) {
-      state.compare.splice(i, 1);
-    } else {
-      if (state.compare.length >= 2) {
-        var removed = state.compare.shift();
-        toast('최대 2곳 — 먼저 담았던 ' + BY_ID[removed].short + ' 대신 담았습니다');
-      }
-      state.compare.push(id);
-    }
-    renderGrid(); renderCompareBar(); syncDetailControls();
-  }
-  function removeCompare(id) {
-    var i = state.compare.indexOf(id);
-    if (i >= 0) state.compare.splice(i, 1);
-    renderGrid(); renderCompareBar(); syncDetailControls();
-  }
-
-  /* ── 모달 스택 ────────────────────────────────────────── */
-  var modalStack = [];
-  function openModal(name) {
-    var el = $(name === 'detail' ? '#detailModal' : '#compareModal');
+  /* ── 모달 ─────────────────────────────────────────────── */
+  function openModal() {
+    var el = $('#detailModal');
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
-    modalStack = modalStack.filter(function (x) { return x !== name; });
-    modalStack.push(name);
     document.body.style.overflow = 'hidden';
     var panel = $('.modal-panel', el);
     setTimeout(function () { try { panel.focus({ preventScroll: true }); } catch (e) {} }, 20);
   }
-  function closeModal(name) {
-    var el = $(name === 'detail' ? '#detailModal' : '#compareModal');
+  function closeModal() {
+    var el = $('#detailModal');
     if (!el) return;
     el.classList.remove('open');
     el.setAttribute('aria-hidden', 'true');
-    modalStack = modalStack.filter(function (x) { return x !== name; });
-    if (!modalStack.length) document.body.style.overflow = '';
-    if (name === 'detail') state.detailId = null;
+    document.body.style.overflow = '';
+    state.detailId = null;
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && modalStack.length) {
+    if (e.key === 'Escape' && state.detailId) {
       e.preventDefault();
-      closeModal(modalStack[modalStack.length - 1]);
+      closeModal();
     }
   });
   document.addEventListener('click', function (e) {
     var c = e.target.closest ? e.target.closest('[data-close]') : null;
-    if (c) { closeModal(c.getAttribute('data-close')); }
+    if (c) { closeModal(); }
   });
 
   /* ── 상세 모달 ────────────────────────────────────────── */
@@ -397,7 +367,7 @@
     state.detailId = id;
     state.detailAlt = false;
     fillDetail(s);
-    openModal('detail');
+    openModal();
   }
   function fillDetail(s) {
     var alt = state.detailAlt && s.alt;
@@ -410,37 +380,25 @@
     $('#dStage').classList.remove('pixelated');
 
     $('#dTitle').textContent = s.name;
-    $('#dSub').textContent = s.region + ' ' + s.district + ' · ' + s.founded + ' 개교 · ' + ERA_LABEL[s.era];
-
-    var w = alt ? s.alt.w : s.w, h = alt ? s.alt.h : s.h;
-    var badges = '';
-    badges += '<span class="badge">' + w + '×' + h + ' px</span>';
-    badges += '<span class="badge">' + String(s.ext).toUpperCase() + '</span>';
-    badges += '<span class="badge">' + kb(s.bytes) + '</span>';
-    badges += '<span class="badge ' + (s.quality === 'ok' ? 'b-ok' : s.quality === 'low' ? 'b-low' : 'b-none') + '">' + QUAL_LABEL[s.quality] + '</span>';
-    badges += '<span class="badge">' + esc(SRC_LABEL[s.srcType] || '원본') + '</span>';
-    badges += '<span class="badge ' + (isStable(s) ? 'b-ok' : 'b-low') + '">전교생 ' + esc(stuFmt(s)) + (s.studentYear ? ' · ' + s.studentYear : '') + (isStable(s) ? ' 안정' : '') + '</span>';
-    if (alt) badges += '<span class="badge">보조 이미지</span>';
-    $('#dBadges').innerHTML = badges;
+    $('#dSub').textContent = ERA_LABEL[s.era] + ' 개교';
+    $('#dSpecs').innerHTML = specHTML(s, 'modal');
+    $('#dPromoFlags').innerHTML = promoTags(s).map(function (t) { return '<em class="promo-flag">' + esc(t) + '</em>'; }).join('');
+    $('#dPromoText').textContent = (alt && s.alt.label ? s.alt.label + ' · ' : '') + (s.note || '');
 
     var rows = '';
     rows += '<dt>단순도</dt><dd><span class="sim sim-' + s.sim + '">단순 ' + s.sim + '</span></dd>';
-    rows += '<dt>전교생 수</dt><dd>' + esc(stuFmt(s)) + (s.studentYear ? ' <span class="muted">(' + s.studentYear + '학년도 학교알리미 공시' + (isStable(s) ? ' · 안정' : '') + ')</span>' : ' <span class="muted">(미확인)</span>') + (s.teachers != null ? ' · 교원 ' + s.teachers + '명' : '') + '</dd>';
     rows += '<dt>모티프</dt><dd>' + esc(s.motif) + '</dd>';
     if (s.flower || s.tree) {
       rows += '<dt>교화·교목</dt><dd>' + esc([s.flower, s.tree].filter(Boolean).join(' · ')) + '</dd>';
     }
-    if (s.srcW && s.srcH) {
-      rows += '<dt>원본 도판</dt><dd>' + s.srcW + '×' + s.srcH + ' px → 교표 영역 ' + s.w + '×' + s.h + ' px 크롭</dd>';
-    }
-    if (s.note) rows += '<dt>홍보 포인트</dt><dd>' + esc(s.note) + '</dd>';
     $('#dFacts').innerHTML = rows;
-    $('#dPoints').textContent = s.points;
-    $('#dSrcNote').textContent = s.srcNote;
+    $('#dPoints').textContent = cleanText(s.points);
+    $('#dSrcNote').textContent = cleanText(s.srcNote);
 
     var page = $('#dPage');
     if (s.page) { page.hidden = false; page.href = s.page; } else { page.hidden = true; }
     var home = $('#dHome'); home.href = s.home;
+    home.setAttribute('aria-label', s.short + ' 공식 홈페이지 새 창으로 열기');
     $('#dOrigImg').href = s.sourceUrl;
     var dl = $('#dDownload');
     if (dl) {
@@ -462,7 +420,7 @@
   function setDetailBg(bg) {
     state.detailBg = bg;
     var st = $('#dStage');
-    st.classList.remove('bg-light', 'bg-dark', 'bg-checker');
+    st.classList.remove('bg-light', 'bg-dark');
     st.classList.add('bg-' + bg);
     $$('#detailModal [data-bg]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-bg') === bg); });
   }
@@ -478,50 +436,6 @@
     });
     var ta = $('#dMemo');
     if (document.activeElement !== ta) ta.value = memo;
-    var cb = $('#dCompare');
-    var c = isCmp(id);
-    cb.classList.toggle('on', c);
-    cb.textContent = c ? '✓ 비교 담김' : '비교 담기';
-  }
-
-  /* ── 비교 모달 ────────────────────────────────────────── */
-  function openCompare() {
-    if (state.compare.length < 2) return;
-    renderCompare();
-    openModal('compare');
-  }
-  function renderCompare() {
-    var ids = state.compare.slice(0, 2);
-    var html = '';
-    ids.forEach(function (id) {
-      var s = BY_ID[id]; if (!s) return;
-      var memo = memoOf(id);
-      html += '<div class="cmp-card" data-cmp="' + s.id + '">';
-      html += '<div class="stage bg-' + state.cmpBg + '"><img src="' + esc(s.img) + '" alt="' + esc(s.name) + ' 교표"></div>';
-      html += '<div class="cmp-title"><h3>' + esc(s.short) + '</h3><span class="sim sim-' + s.sim + '">단순 ' + s.sim + '</span></div>';
-      html += '<p class="cmp-sub">' + esc(s.region) + ' ' + esc(s.district) + ' · ' + s.founded + ' 개교</p>';
-      html += '<dl class="cmp-rows">';
-      html += '<dt>원본 실측</dt><dd>' + s.w + '×' + s.h + ' px · ' + String(s.ext).toUpperCase() + ' · ' + kb(s.bytes) + ' <span class="badge ' + (s.quality === 'ok' ? 'b-ok' : 'b-low') + '" style="margin-left:4px;padding:1px 7px;font-size:11.5px">' + QUAL_LABEL[s.quality] + '</span></dd>';
-      html += '<dt>개교</dt><dd>' + s.founded + '년 (' + ERA_LABEL[s.era] + ')</dd>';
-      html += '<dt>전교생</dt><dd>' + esc(stuFmt(s)) + (s.studentYear ? ' <span class="muted">(' + s.studentYear + ' 공시' + (isStable(s) ? ' · 안정' : '') + ')</span>' : '') + '</dd>';
-      html += '<dt>단순도</dt><dd>' + s.sim + '</dd>';
-      html += '<dt>모티프</dt><dd>' + esc(s.motif) + '</dd>';
-      html += '<dt>복원 포인트</dt><dd class="small">' + esc(s.points) + '</dd>';
-      if (s.flower || s.tree) html += '<dt>교화·교목</dt><dd class="small">' + esc([s.flower, s.tree].filter(Boolean).join(' · ')) + '</dd>';
-      html += '<dt>출처</dt><dd class="small">' + esc(s.srcNote) + '</dd>';
-      if (memo) html += '<dt>내 메모</dt><dd class="small">' + esc(memo) + '</dd>';
-      html += '<dt>진행 상태</dt><dd>' + (isSel(id) ? STATUS_LABEL[statusOf(id)] : '미선택') + '</dd>';
-      html += '</dl></div>';
-    });
-    $('#compareCols').innerHTML = html;
-  }
-  function setCmpBg(bg) {
-    state.cmpBg = bg;
-    $$('#compareModal [data-cbg]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cbg') === bg); });
-    $$('#compareCols .stage').forEach(function (st) {
-      st.classList.remove('bg-light', 'bg-dark', 'bg-checker');
-      st.classList.add('bg-' + bg);
-    });
   }
 
   /* ── 완료 사례 & 푸터 ─────────────────────────────────── */
@@ -533,7 +447,7 @@
         + '<span class="go">블로그 글 보기 ↗</span></a>';
     }).join('');
     var v = DATA.verify || {};
-    $('#footMeta').textContent = '데이터 기준 ' + (DATA.generatedAt || '') + ' · 교표 ' + SCHOOLS.length + '곳 px 실측(PIL) · 전교생 수: ' + (v.student || '학교알리미 공시') + ' · 제외 ' + ((DATA.excluded || []).length) + '곳 · 진행 상태 저장: 이 브라우저 localStorage + DSync(폰·PC)';
+    $('#footMeta').textContent = '데이터 기준 ' + (DATA.generatedAt || '') + ' · 교표 ' + SCHOOLS.length + '곳 원본 수집 · 전교생 수: ' + (v.student || '학교알리미 공시') + ' · 제외 ' + ((DATA.excluded || []).length) + '곳 · 진행 상태 저장: 이 브라우저 localStorage + DSync(폰·PC)';
   }
 
   /* ── 제외 학교 (폐교·통폐합 위험) ─────────────────────── */
@@ -595,7 +509,6 @@
         if (state.detailId === id) syncDetailControls();
         return;
       }
-      if (act === 'compare') { toggleCompare(id); return; }
       if (act === 'status') {
         setStatus(id, t.getAttribute('data-v'));
         renderGrid();
@@ -652,18 +565,6 @@
       if (mb) mb.textContent = val ? '메모 편집' : '+ 메모';
     }, true);
 
-    // 비교 바
-    $('#cbSlots').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-act="uncompare"]') : null;
-      if (!b) return;
-      removeCompare(b.getAttribute('data-id'));
-    });
-    $('#cbOpen').addEventListener('click', openCompare);
-    $('#cbClear').addEventListener('click', function () {
-      state.compare = [];
-      renderGrid(); renderCompareBar(); syncDetailControls();
-    });
-
     // 상세 모달
     $('#detailModal').addEventListener('click', function (e) {
       var bg = e.target.closest ? e.target.closest('[data-bg]') : null;
@@ -682,10 +583,6 @@
       setSelected(id, !isSel(id));
       renderGrid(); syncDetailControls();
     });
-    $('#dCompare').addEventListener('click', function () {
-      var id = state.detailId; if (!id) return;
-      toggleCompare(id);
-    });
     $('#dStatus').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-status]') : null;
       if (!b || !state.detailId) return;
@@ -700,12 +597,6 @@
         var mb = $('.memo-btn', card);
         if (mb) mb.classList.toggle('has', !!e.target.value.trim());
       }
-    });
-
-    // 비교 모달
-    $('#compareModal').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-cbg]') : null;
-      if (b) { setCmpBg(b.getAttribute('data-cbg')); return; }
     });
 
     // 모바일 필터 접기/펼치기
@@ -747,7 +638,6 @@
     bind();
     renderChips();
     renderGrid();
-    renderCompareBar();
     renderDone();
     renderExcluded();
     initSync();
