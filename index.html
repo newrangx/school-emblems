@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2'%3E%3Cpath d='M3 10.5 12 4l9 6.5'/%3E%3Cpath d='M5 10v9h14v-9'/%3E%3Ccircle cx='12' cy='14' r='2.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -78,7 +78,12 @@
     <button type="button" class="link-btn tb-reset" id="resetFilters" hidden><span class="rs-long">필터 초기화</span><span class="rs-short">초기화</span></button>
   </div>
   <div class="tb-panel" id="tbPanel">
-    <div class="chips" id="chips"></div>
+    <div class="filters" id="filters">
+      <label class="f-select"><span class="f-label">지역</span><select id="fRegion" data-g="region" aria-label="지역 필터"></select></label>
+      <label class="f-select"><span class="f-label">개교 연도</span><select id="fEra" data-g="era" aria-label="개교 연도 필터"></select></label>
+      <label class="f-select"><span class="f-label">단순도</span><select id="fSim" data-g="sim" aria-label="형태 단순도 필터"></select></label>
+      <label class="f-select"><span class="f-label">이미지 상태</span><select id="fQuality" data-g="quality" aria-label="이미지 상태 필터"></select></label>
+    </div>
     <div class="tb-panel-foot">
       <span class="tb-full" id="countFull"></span>
       <span class="tb-foot-actions">
@@ -195,7 +200,7 @@
 </div>
 
 <script src="dsync.js"></script>
-<script src="data.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

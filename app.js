@@ -252,10 +252,11 @@
   }
 
   /* ── 렌더: 필터 칩 ────────────────────────────────────── */
-  var CHIP_GROUPS = [
+  /* 펼침 패널의 필터 4종 — 버튼(칩) 대신 드롭다운(select) */
+  var FILTER_GROUPS = [
     { key: 'region', label: '지역', opts: [{ v: 'all', l: '전체' }, { v: '서울', l: '서울' }, { v: '경기', l: '경기' }] },
-    { key: 'era', label: '개교연도', opts: [{ v: 'all', l: '전체' }, { v: 'a', l: '1900~1930년대' }, { v: 'b', l: '1940~50년대' }, { v: 'c', l: '1960~80년대' }] },
-    { key: 'sim', label: '형태 단순도', opts: [{ v: 'all', l: '전체' }, { v: '상', l: '상' }, { v: '중', l: '중' }, { v: '하', l: '하' }] },
+    { key: 'era', label: '개교 연도', opts: [{ v: 'all', l: '전체' }, { v: 'a', l: '1900~1930년대' }, { v: 'b', l: '1940~50년대' }, { v: 'c', l: '1960~80년대' }] },
+    { key: 'sim', label: '단순도', opts: [{ v: 'all', l: '전체' }, { v: '상', l: '상' }, { v: '중', l: '중' }, { v: '하', l: '하' }] },
     { key: 'quality', label: '이미지 상태', opts: [{ v: 'all', l: '전체' }, { v: 'low', l: '교표 복원 제안' }, { v: 'ok', l: '원본 양호' }] }
   ];
   function facetCount(groupKey, optVal) {
@@ -272,19 +273,18 @@
     });
     return n;
   }
-  function renderChips() {
-    var el = $('#chips');
-    var html = '';
-    CHIP_GROUPS.forEach(function (g) {
-      html += '<div class="chip-group" role="group" aria-label="' + esc(g.label) + '"><span class="glabel">' + esc(g.label) + '</span>';
+  function renderFilters() {
+    FILTER_GROUPS.forEach(function (g) {
+      var sel = $('#filters select[data-g="' + g.key + '"]');
+      if (!sel) return;
+      var html = '';
       g.opts.forEach(function (o) {
-        var on = state[g.key] === o.v;
-        html += '<button type="button" class="chip' + (on ? ' on' : '') + '" data-g="' + g.key + '" data-v="' + esc(o.v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
-          + esc(o.l) + '<span class="n">' + facetCount(g.key, o.v) + '</span></button>';
+        html += '<option value="' + esc(o.v) + '">' + esc(o.l) + ' (' + facetCount(g.key, o.v) + ')</option>';
       });
-      html += '</div>';
+      sel.innerHTML = html;
+      sel.value = state[g.key];
+      sel.classList.toggle('on', state[g.key] !== 'all');
     });
-    el.innerHTML = html;
     var nActive = 0;
     ['region', 'era', 'sim', 'quality'].forEach(function (k) { if (state[k] !== 'all') nActive++; });
     if (state.onlySelected) nActive++;
@@ -510,24 +510,23 @@
     // 검색
     $('#q').addEventListener('input', function (e) {
       state.q = e.target.value.trim();
-      renderChips(); renderGrid();
+      renderFilters(); renderGrid();
     });
     // 정렬
     $('#sort').addEventListener('change', function (e) { state.sort = e.target.value; renderGrid(); });
     // 복원 선택만 보기
-    $('#onlySelected').addEventListener('change', function (e) { state.onlySelected = e.target.checked; renderChips(); renderGrid(); });
-    // 칩
-    $('#chips').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('.chip') : null;
-      if (!b) return;
-      var g = b.getAttribute('data-g'), v = b.getAttribute('data-v');
-      state[g] = v;
-      renderChips(); renderGrid();
+    $('#onlySelected').addEventListener('change', function (e) { state.onlySelected = e.target.checked; renderFilters(); renderGrid(); });
+    // 필터 드롭다운 4종
+    $('#filters').addEventListener('change', function (e) {
+      var s = e.target.closest ? e.target.closest('select[data-g]') : null;
+      if (!s) return;
+      state[s.getAttribute('data-g')] = s.value;
+      renderFilters(); renderGrid();
     });
     function resetFilters() {
       state.q = ''; state.region = 'all'; state.era = 'all'; state.sim = 'all'; state.quality = 'all'; state.onlySelected = false;
       $('#q').value = ''; $('#onlySelected').checked = false;
-      renderChips(); renderGrid();
+      renderFilters(); renderGrid();
     }
     $('#resetFilters').addEventListener('click', resetFilters);
     $('#emptyReset').addEventListener('click', resetFilters);
@@ -678,7 +677,7 @@
     initTheme();
     setFilters(!isMobileWidth());
     bind();
-    renderChips();
+    renderFilters();
     renderGrid();
     renderDone();
     renderExcluded();
