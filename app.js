@@ -91,13 +91,17 @@
       .trim();
   }
 
+  /* 카드 위치 표시용 핀 아이콘 */
+  var PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>';
+
+  /* 핵심 정보: 카드=지역은 제목 칸에 노출하고 스펙은 전교생·개교 2칸, 모달=3칸 */
   function specHTML(s, mode) {
     var stuCls = isStable(s) ? ' ok' : (stuN(s) == null ? '' : ' low');
     var stuTag = isStable(s) ? '<em class="spec-tag ok">안정</em>' : (stuN(s) == null ? '' : '<em class="spec-tag low">소규모</em>');
     var ann = annivOf(s);
     var locV = esc(s.region) + ' ' + esc(s.district);
     var html = '';
-    html += '<div class="spec spec-loc"><span class="spec-k">지역·위치</span><span class="spec-v">' + locV + '</span></div>';
+    if (mode !== 'card') html += '<div class="spec spec-loc"><span class="spec-k">지역·위치</span><span class="spec-v">' + locV + '</span></div>';
     html += '<div class="spec"><span class="spec-k">' + (mode === 'card' ? '전교생' : '전교생 수') + '</span><span class="spec-v' + stuCls + '">' + esc(stuFmt(s)) + '</span>' + stuTag + '</div>';
     html += '<div class="spec"><span class="spec-k">' + (mode === 'card' ? '개교' : '개교 연도') + '</span><span class="spec-v">' + s.founded + '년</span><em class="spec-tag">' + ann + '주년</em></div>';
     return html;
@@ -283,6 +287,7 @@
     el.innerHTML = html;
     var nActive = 0;
     ['region', 'era', 'sim', 'quality'].forEach(function (k) { if (state[k] !== 'all') nActive++; });
+    if (state.onlySelected) nActive++;
     var fn = $('#filterN');
     if (fn) fn.textContent = nActive ? String(nActive) : '';
   }
@@ -298,7 +303,9 @@
     html += '<span class="mat-check" aria-hidden="true">✓</span>';
     html += '</div>';
     html += '<div class="card-body">';
-    html += '<div class="c-head"><h3 class="c-name">' + esc(s.short) + '</h3><span class="sim sim-' + s.sim + '" title="형태 단순도">단순 ' + s.sim + '</span></div>';
+    html += '<div class="c-head"><div class="c-title"><h3 class="c-name">' + esc(s.short) + '</h3>';
+    html += '<span class="c-loc">' + PIN_SVG + esc(s.region) + ' ' + esc(s.district) + '</span></div>';
+    html += '<span class="sim sim-' + s.sim + '" title="형태 단순도">단순 ' + s.sim + '</span></div>';
     html += '<div class="c-specs">' + specHTML(s, 'card') + '</div>';
     html += promoHTML(s);
     html += '<div class="c-actions">';
@@ -326,8 +333,13 @@
     $('#empty').hidden = list.length > 0;
     var total = SCHOOLS.length;
     var filteredOut = list.length !== total || state.q || state.onlySelected || state.region !== 'all' || state.era !== 'all' || state.sim !== 'all' || state.quality !== 'all';
-    $('#count').innerHTML = '전체 <b>' + total + '</b>곳 중 <b>' + list.length + '</b>곳 표시'
-      + (state.onlySelected ? ' · 복원 선택만' : '');
+    var fullText = '전체 ' + total + '곳 중 ' + list.length + '곳 표시' + (state.onlySelected ? ' · 복원 선택만' : '');
+    var countEl = $('#count');
+    countEl.innerHTML = '<b>' + list.length + '</b><span class="sep">/</span><b>' + total + '</b>';
+    countEl.setAttribute('title', fullText);
+    countEl.setAttribute('aria-label', fullText);
+    var countFull = $('#countFull');
+    if (countFull) countFull.innerHTML = '전체 <b>' + total + '</b>곳 중 <b>' + list.length + '</b>곳 표시' + (state.onlySelected ? ' · 복원 선택만' : '');
     $('#resetFilters').hidden = !filteredOut;
     renderStats();
   }
@@ -349,15 +361,38 @@
     document.body.style.overflow = '';
     state.detailId = null;
   }
+  function setFilters(open) {
+    var tb = $('#toolbar'), btn = $('#filterBtn');
+    if (!tb || !btn) return;
+    tb.setAttribute('data-filters', open ? 'open' : 'closed');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function isMobileWidth() {
+    return !window.matchMedia || window.matchMedia('(max-width: 768px)').matches;
+  }
+  /* 모바일 필터 패널은 ESC·바깥 클릭으로 닫힘 */
+  function closeFiltersIfMobile() {
+    var tb = $('#toolbar');
+    if (tb && isMobileWidth() && tb.getAttribute('data-filters') === 'open') setFilters(false);
+  }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && state.detailId) {
+    if (e.key !== 'Escape') return;
+    if (state.detailId) {
       e.preventDefault();
       closeModal();
+      return;
     }
+    closeFiltersIfMobile();
   });
   document.addEventListener('click', function (e) {
-    var c = e.target.closest ? e.target.closest('[data-close]') : null;
+    var t = e.target;
+    var c = t && t.closest ? t.closest('[data-close]') : null;
     if (c) { closeModal(); }
+    // 칩을 누르면 목록이 다시 그려져 클릭된 요소가 DOM에서 빠지므로 경로(composedPath)로 판정
+    var tb = $('#toolbar');
+    var path = e.composedPath ? e.composedPath() : [];
+    var inToolbar = (tb && path.indexOf(tb) >= 0) || (t && t.closest && t.closest('#toolbar'));
+    if (!inToolbar) closeFiltersIfMobile();
   });
 
   /* ── 상세 모달 ────────────────────────────────────────── */
@@ -599,12 +634,18 @@
       }
     });
 
-    // 모바일 필터 접기/펼치기
+    // 필터 접기/펼치기 (PC 기본 펼침 · 모바일 기본 접힘)
     $('#filterBtn').addEventListener('click', function () {
-      var tb = $('#toolbar');
-      var open = tb.classList.toggle('filters-open');
-      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      setFilters($('#toolbar').getAttribute('data-filters') !== 'open');
     });
+    var fClose = $('#filterClose');
+    if (fClose) fClose.addEventListener('click', function () { setFilters(false); });
+    if (window.matchMedia) {
+      var mqDesk = window.matchMedia('(min-width: 769px)');
+      var onMq = function () { setFilters(mqDesk.matches); };
+      if (mqDesk.addEventListener) mqDesk.addEventListener('change', onMq);
+      else if (mqDesk.addListener) mqDesk.addListener(onMq);
+    }
     // 안내 접기
     $('#guideBtn').addEventListener('click', function () {
       var g = $('#guide'), btn = $('#guideBtn');
@@ -635,6 +676,7 @@
   /* ── 시작 ─────────────────────────────────────────────── */
   function init() {
     initTheme();
+    setFilters(!isMobileWidth());
     bind();
     renderChips();
     renderGrid();

@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2'%3E%3Cpath d='M3 10.5 12 4l9 6.5'/%3E%3Cpath d='M5 10v9h14v-9'/%3E%3Ccircle cx='12' cy='14' r='2.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -47,32 +47,44 @@
   </div>
 </header>
 
-<nav class="toolbar" id="toolbar" aria-label="필터와 검색">
-  <div class="tb-row">
+<nav class="toolbar" id="toolbar" aria-label="필터와 검색" data-filters="open">
+  <div class="tb-bar">
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="q" placeholder="학교명·지역·자치구 검색" autocomplete="off">
+      <input type="search" id="q" placeholder="학교명·지역 검색" autocomplete="off" aria-label="학교명·지역·자치구 검색">
     </div>
-    <label class="select-wrap">
-      <span>정렬</span>
-      <select id="sort">
-        <option value="year">개교 오래된 순</option>
-        <option value="name">이름 가나다순</option>
-        <option value="pxAsc">복원 제안 순 (저해상 원본)</option>
-        <option value="sim">단순도 상 → 하</option>
-        <option value="yearNew">개교 최신순</option>
-      </select>
-    </label>
-    <label class="check">
-      <input type="checkbox" id="onlySelected">
-      <span>복원 선택만 보기</span>
-    </label>
-    <button type="button" class="ghost-btn filter-btn" id="filterBtn" aria-expanded="false" aria-controls="chips">필터 <span class="fb-n" id="filterN"></span></button>
+    <button type="button" class="filter-btn" id="filterBtn" aria-expanded="true" aria-controls="tbPanel">
+      <svg class="fb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
+      <span class="fb-label">필터</span><span class="fb-n" id="filterN"></span>
+      <svg class="fb-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="tb-adv">
+      <label class="select-wrap">
+        <span>정렬</span>
+        <select id="sort">
+          <option value="year">개교 오래된 순</option>
+          <option value="name">이름 가나다순</option>
+          <option value="pxAsc">복원 제안 순 (저해상 원본)</option>
+          <option value="sim">단순도 상 → 하</option>
+          <option value="yearNew">개교 최신순</option>
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="onlySelected">
+        <span>복원 선택만 보기</span>
+      </label>
+    </div>
+    <span class="tb-count" id="count" aria-live="polite"></span>
+    <button type="button" class="link-btn tb-reset" id="resetFilters" hidden>필터 초기화</button>
   </div>
-  <div class="chips" id="chips"></div>
-  <div class="count-row">
-    <span id="count" class="count"></span>
-    <button type="button" class="link-btn" id="resetFilters" hidden>필터 초기화</button>
+  <div class="tb-panel" id="tbPanel">
+    <div class="chips" id="chips"></div>
+    <div class="tb-panel-foot">
+      <span class="tb-full" id="countFull"></span>
+      <span class="tb-foot-actions">
+        <button type="button" class="ghost-btn tb-close" id="filterClose">접기</button>
+      </span>
+    </div>
   </div>
 </nav>
 
@@ -183,7 +195,7 @@
 </div>
 
 <script src="dsync.js"></script>
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script src="data.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
